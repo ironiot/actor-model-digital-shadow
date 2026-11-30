@@ -10,6 +10,7 @@ defmodule Api.MixProject do
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
       deps: deps(),
+      compilers: Mix.compilers() ++ [:phoenix_swagger],
       listeners: [Phoenix.CodeReloader]
     ]
   end
@@ -46,7 +47,8 @@ defmodule Api.MixProject do
       {:jason, "~> 1.2"},
       {:dns_cluster, "~> 0.2.0"},
       {:bandit, "~> 1.5"},
-      {:tzdata, "~> 1.2"}
+      {:tzdata, "~> 1.2"},
+      {:phoenix_swagger, "~> 0.8"}
     ]
   end
 

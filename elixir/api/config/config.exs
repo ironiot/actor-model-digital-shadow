@@ -10,6 +10,16 @@ import Config
 config :api,
   generators: [timestamp_type: :utc_datetime]
 
+config :phoenix_swagger, :json_library, Jason
+
+config :api, :phoenix_swagger,
+  swagger_files: %{
+    "priv/static/swagger.json" => [
+      router: ApiWeb.Router,
+      endpoint: ApiWeb.Endpoint
+    ]
+  }
+
 # Configure the endpoint
 config :api, ApiWeb.Endpoint,
   url: [host: "localhost"],

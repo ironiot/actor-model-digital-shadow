@@ -28,4 +28,17 @@ defmodule ApiWeb.Router do
     get "/realtime/upcoming_rides/:stop_id",
       ApiController, :upcoming_rides
   end
+  
+  def swagger_info do
+    %{
+      info: %{
+        version: "1.0",
+        title: "OTP-DigitalTwin"
+      }
+    }
+  end
+
+  scope "/api/swagger" do
+    forward "/", PhoenixSwagger.Plug.SwaggerUI, otp_app: :api, swagger_file: "swagger.json"
+  end
 end

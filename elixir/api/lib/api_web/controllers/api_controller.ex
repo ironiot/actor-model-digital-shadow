@@ -1,5 +1,6 @@
 defmodule ApiWeb.ApiController do
   use ApiWeb, :controller
+  use PhoenixSwagger
 
   def index(conn, _params) do
     render(conn, :help)
@@ -61,5 +62,48 @@ defmodule ApiWeb.ApiController do
 
   def upcoming_rides(conn, %{"stop_id" => stop_id}) do
     render(conn, :upcoming_rides, stop_id: stop_id, time: nil)
+  end
+
+  swagger_path :index do
+    get "/api/"
+    summary "API help"
+    produces "application/json"
+    response 200, "Help text for the API"
+  end
+
+  swagger_path :route do
+    get "/api/route/{orig}/{dest}"
+    summary "Find a route between two stops"
+    parameter :orig, :path, :string, "Origin stop ID", required: true
+    parameter :dest, :path, :string, "Destination stop ID", required: true
+    produces "application/json"
+    response 200, "Route found"
+  end
+
+  swagger_path :route_arrive do
+    get "/api/route/{orig}/{dest}/arrive/{time}"
+    summary "Find a route that arrives by a given time"
+    parameter :orig, :path, :string, "Origin stop ID", required: true
+    parameter :dest, :path, :string, "Destination stop ID", required: true
+    parameter :time, :path, :string, "Target arrival time", required: true
+    produces "application/json"
+    response 200, "Route found"
+  end
+
+  swagger_path :vehicles do
+    get "/api/vehicles/{vehicle_no}"
+    summary "Get details for a vehicle"
+    parameter :vehicle_no, :path, :string, "Vehicle number", required: true
+    produces "application/json"
+    response 200, "Vehicle details"
+  end
+
+  swagger_path :upcoming_rides do
+    get "/api/realtime/upcoming_rides/{stop_id}"
+    summary "List upcoming rides at a stop"
+    parameter :stop_id, :path, :string, "Stop ID", required: true
+    parameter :time, :path, :string, "Time to search from", required: false
+    produces "application/json"
+    response 200, "Upcoming rides"
   end
 end
