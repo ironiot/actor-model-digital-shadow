@@ -15,13 +15,9 @@ defmodule TranslinkDb.Util.Time do
 
   @spec split(DateTime.t()) :: {Date.t(), Type.seconds()}
   def split(dt) do
-    date =
-      dt
-      |> DateTime.shift_zone!(@tz)
-      |> DateTime.to_date()
-
-    seconds = dt.hour * 3600 + dt.minute * 60 + dt.second
-    {date, seconds}
+    local = DateTime.shift_zone!(dt, @tz)
+    seconds = local.hour * 3600 + local.minute * 60 + local.second
+    {DateTime.to_date(local), seconds}
   end
 
   @spec join(Date.t(), Type.seconds()) :: DateTime.t()
