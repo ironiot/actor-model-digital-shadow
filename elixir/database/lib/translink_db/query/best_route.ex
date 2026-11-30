@@ -217,10 +217,7 @@ defmodule TranslinkDb.Query.BestRoute do
     with {:ok, from_stop_ids} <- resolve_stop_id(from),
          {:ok, to_stop_ids} <- resolve_stop_id(to) do
       {depature_date, depature_seconds} = Time.split(departure)
-      # TODO: handle overnight trips. For now only the departure date counts.
-      # (It'll miss overnight service from the previous day, or if
-      # the departure is late at night, services on the next day.)
-      service = Static.date_service(depature_date)
+      services = departure_services(depature_date, depature_seconds)
 
       current = %Node{
         stop_id: List.first(from_stop_ids),
@@ -239,7 +236,7 @@ defmodule TranslinkDb.Query.BestRoute do
         )
         |> Enum.reduce(NodePQ.new(), &NodePQ.update/2)
 
-      case search(current, priority_queue, to_stop_ids, service) do
+      case search(current, priority_queue, to_stop_ids, services) do
         :no_path ->
           "No path"
 
@@ -281,10 +278,10 @@ defmodule TranslinkDb.Query.BestRoute do
   def find(from, to, {:arrival, arrival}) do
     with {:ok, from_stop_ids} <- resolve_stop_id(from),
          {:ok, to_stop_ids} <- resolve_stop_id(to) do
-      # TODO: like departure search, only the arrival date's service counts,
+      # TODO: Only the arrival date's service counts,
       # and the window is clamped at midnight (no overnight trips).
       {arrival_date, target} = Time.split(arrival)
-      service = Static.date_service(arrival_date)
+      service = [{Static.date_service(arrival_date), 0}]
 
       on_time? = fn departure ->
         case earliest_arrival(from_stop_ids, to_stop_ids, service, departure) do
@@ -310,6 +307,29 @@ defmodule TranslinkDb.Query.BestRoute do
         "No path arriving by #{Time.humanize(arrival)}"
       end
     end
+  end
+
+  # Trips running past midnight carry GTFS times >= 24:00 on the previous
+  # service day. Those only matter for early-morning departures, and services
+  # on the next day only matter late at night, so only fetch them then.
+  @prev_day_until 5 * 3600
+  @next_day_from 22 * 3600
+
+  @type services :: [{Type.service(), Type.seconds()}]
+
+  @spec departure_services(Date.t(), Type.seconds()) :: services()
+  defp departure_services(date, seconds) do
+    previous =
+      if seconds <= @prev_day_until,
+        do: [{Static.date_service(Date.add(date, -1)), -86400}],
+        else: []
+
+    next =
+      if seconds >= @next_day_from,
+        do: [{Static.date_service(Date.add(date, 1)), 86400}],
+        else: []
+
+    previous ++ [{Static.date_service(date), 0}] ++ next
   end
 
   # Earliest arrival (in seconds) at any of `to_stop_ids` when leaving at
@@ -386,12 +406,20 @@ defmodule TranslinkDb.Query.BestRoute do
     end
   end
 
-  @spec edges(Type.stop_id(), Type.service(), {:depature, Type.seconds()}) :: [Edge.t()]
-  defp edges(stop_id, service, {:departure, seconds}) do
+  @spec edges(Type.stop_id(), services(), {:depature, Type.seconds()}) :: [Edge.t()]
+  defp edges(stop_id, services, {:departure, seconds}) do
     ride_edges =
-      stop_id
-      |> Static.ride_edges(service)
-      |> Enum.map(&struct(Edge, &1))
+      Enum.flat_map(services, fn {service, day_offset} ->
+        stop_id
+        |> Static.ride_edges(service)
+        |> Enum.map(fn ride ->
+          struct(Edge, %{
+            ride
+            | from_departure: ride.from_departure + day_offset,
+              to_arrival: ride.to_arrival + day_offset
+          })
+        end)
+      end)
 
     walk_edges =
       stop_id

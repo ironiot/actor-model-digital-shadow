@@ -3,7 +3,8 @@ defmodule TranslinkDb.Data.Type do
   @type stop_code :: integer()
   @type seconds :: integer()
   @type trip_id :: integer()
-  @type service :: [integer()]
+  @type service_id :: integer()
+  @type service :: [service_id()]
   @type stop_sequence :: integer()
 
   @type walk_edge :: %{
