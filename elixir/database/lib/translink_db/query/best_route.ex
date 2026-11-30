@@ -206,6 +206,13 @@ defmodule TranslinkDb.Query.BestRoute do
   """
   def find(from, to, time \\ {:departure, Time.now()})
 
+  # A naive datetime (no zone) is treated as Pacific wall-clock time.
+  # The HTTP API sends this, since the API node has no time zone database.
+  def find(from, to, {mode, %NaiveDateTime{} = naive}) do
+    seconds = naive.hour * 3600 + naive.minute * 60 + naive.second
+    find(from, to, {mode, Time.join(NaiveDateTime.to_date(naive), seconds)})
+  end
+
   def find(from, to, {:departure, departure}) do
     with {:ok, from_stop_ids} <- resolve_stop_id(from),
          {:ok, to_stop_ids} <- resolve_stop_id(to) do
@@ -270,13 +277,6 @@ defmodule TranslinkDb.Query.BestRoute do
   @arrival_window 3 * 3600
   # Stop narrowing once the latest departure is known to within this many seconds.
   @arrival_precision 60
-
-  # A naive datetime (no zone) is treated as Pacific wall-clock time.
-  # The HTTP API sends this, since the API node has no time zone database.
-  def find(from, to, {:arrival, %NaiveDateTime{} = naive}) do
-    seconds = naive.hour * 3600 + naive.minute * 60 + naive.second
-    find(from, to, {:arrival, Time.join(NaiveDateTime.to_date(naive), seconds)})
-  end
 
   def find(from, to, {:arrival, arrival}) do
     with {:ok, from_stop_ids} <- resolve_stop_id(from),
