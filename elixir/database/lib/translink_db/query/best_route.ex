@@ -216,53 +216,53 @@ defmodule TranslinkDb.Query.BestRoute do
   def find(from, to, {:departure, departure}) do
     with {:ok, from_stop_ids} <- resolve_stop_id(from),
          {:ok, to_stop_ids} <- resolve_stop_id(to) do
-      {depature_date, depature_seconds} = Time.split(departure)
-      services = departure_services(depature_date, depature_seconds)
+      {date, seconds} = Time.split(departure)
+      services = departure_services(date, seconds)
+      find_departure(from_stop_ids, to_stop_ids, date, seconds, services)
+    end
+  end
 
-      current = %Node{
-        stop_id: List.first(from_stop_ids),
-        best_arrival: depature_seconds,
-        prev: nil
-      }
+  # Departure search anchored at `date`'s midnight. `seconds` may be negative
+  # (previous day) or exceed 86400, and every service in `services` must carry
+  # its day offset relative to `date`.
+  defp find_departure(from_stop_ids, to_stop_ids, date, seconds, services) do
+    current = %Node{
+      stop_id: List.first(from_stop_ids),
+      best_arrival: seconds,
+      prev: nil
+    }
 
-      priority_queue =
-        from_stop_ids
-        |> Enum.map(
-          &%Node{
-            stop_id: &1,
-            best_arrival: depature_seconds,
-            prev: nil
-          }
-        )
-        |> Enum.reduce(NodePQ.new(), &NodePQ.update/2)
+    priority_queue =
+      from_stop_ids
+      |> Enum.map(&%Node{stop_id: &1, best_arrival: seconds, prev: nil})
+      |> Enum.reduce(NodePQ.new(), &NodePQ.update/2)
 
-      case search(current, priority_queue, to_stop_ids, services) do
-        :no_path ->
-          "No path"
+    case search(current, priority_queue, to_stop_ids, services) do
+      :no_path ->
+        "No path"
 
-        [] ->
-          %{
-            travel_time: "0s",
-            route: [],
-            arrival: Time.humanize(departure)
-          }
+      [] ->
+        %{
+          travel_time: "0s",
+          route: [],
+          arrival: date |> Time.join(seconds) |> Time.humanize()
+        }
 
-        edges ->
-          departure = List.first(edges).from_departure
-          arrival = List.last(edges).to_arrival
+      edges ->
+        departure = List.first(edges).from_departure
+        arrival = List.last(edges).to_arrival
 
-          edges =
-            case departure - depature_seconds do
-              0 -> edges
-              first_wait -> ["Wait #{Time.humanize(first_wait)}" | edges]
-            end
+        edges =
+          case departure - seconds do
+            0 -> edges
+            first_wait -> ["Wait #{Time.humanize(first_wait)}" | edges]
+          end
 
-          %{
-            travel_time: Time.humanize(arrival - departure),
-            arrival: depature_date |> Time.join(arrival) |> Time.humanize(),
-            itinerary: edges |> Enum.map(&Edge.display(&1, depature_date))
-          }
-      end
+        %{
+          travel_time: Time.humanize(arrival - departure),
+          arrival: date |> Time.join(arrival) |> Time.humanize(),
+          itinerary: edges |> Enum.map(&Edge.display(&1, date))
+        }
     end
   end
 
@@ -278,10 +278,11 @@ defmodule TranslinkDb.Query.BestRoute do
   def find(from, to, {:arrival, arrival}) do
     with {:ok, from_stop_ids} <- resolve_stop_id(from),
          {:ok, to_stop_ids} <- resolve_stop_id(to) do
-      # TODO: Only the arrival date's service counts,
-      # and the window is clamped at midnight (no overnight trips).
+      # All times are seconds relative to the arrival date's midnight, so
+      # departures may be negative (the previous day) for early-morning arrivals.
       {arrival_date, target} = Time.split(arrival)
-      service = [{Static.date_service(arrival_date), 0}]
+      earliest_departure = target - @arrival_window
+      service = services_between(arrival_date, earliest_departure, target)
 
       on_time? = fn departure ->
         case earliest_arrival(from_stop_ids, to_stop_ids, service, departure) do
@@ -290,16 +291,19 @@ defmodule TranslinkDb.Query.BestRoute do
         end
       end
 
-      earliest_departure = max(target - @arrival_window, 0)
-
       if on_time?.(earliest_departure) do
-        leave_by =
-          earliest_departure
-          |> latest_departure(target, on_time?)
-          |> then(&Time.join(arrival_date, &1))
+        leave_by_seconds = latest_departure(earliest_departure, target, on_time?)
+        leave_by = Time.join(arrival_date, leave_by_seconds)
 
-        # Reuse the departure search to build the itinerary in the usual format.
-        case find(from, to, {:departure, leave_by}) do
+        # Reuse the departure search (same date anchor and services as the
+        # binary search) to build the itinerary in the usual format.
+        case find_departure(
+               from_stop_ids,
+               to_stop_ids,
+               arrival_date,
+               leave_by_seconds,
+               service
+             ) do
           result when is_map(result) -> Map.put(result, :leave_by, Time.humanize(leave_by))
           other -> other
         end
@@ -318,14 +322,19 @@ defmodule TranslinkDb.Query.BestRoute do
   @type services :: [{Type.service(), Type.seconds()}]
 
   @spec departure_services(Date.t(), Type.seconds()) :: services()
-  defp departure_services(date, seconds) do
+  defp departure_services(date, seconds), do: services_between(date, seconds, seconds)
+
+  # Services needed for departures anywhere in `[from_seconds, to_seconds]`,
+  # relative to `date`'s midnight. `from_seconds` may be negative.
+  @spec services_between(Date.t(), Type.seconds(), Type.seconds()) :: services()
+  defp services_between(date, from_seconds, to_seconds) do
     previous =
-      if seconds <= @prev_day_until,
+      if from_seconds <= @prev_day_until,
         do: [{Static.date_service(Date.add(date, -1)), -86400}],
         else: []
 
     next =
-      if seconds >= @next_day_from,
+      if to_seconds >= @next_day_from,
         do: [{Static.date_service(Date.add(date, 1)), 86400}],
         else: []
 
@@ -354,7 +363,7 @@ defmodule TranslinkDb.Query.BestRoute do
     do: on_time
 
   defp latest_departure(on_time, late, on_time?) do
-    mid = div(on_time + late, 2)
+    mid = Integer.floor_div(on_time + late, 2)
 
     if on_time?.(mid),
       do: latest_departure(mid, late, on_time?),
