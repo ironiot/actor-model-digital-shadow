@@ -37,8 +37,9 @@ go.work.sum
 # env file
 .env
 
-# Go collector: build output and API key files
+# Go collector
 /go/collector
+/go/recordings/
 super_secret_api.txt
 
 # Editor/IDE

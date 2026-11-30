@@ -9,7 +9,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// entityTime returns an entity's own timestamp
+const insertPosition = `INSERT INTO vehicle_positions
+	(time, vehicle_id, route_id, trip_id, lat, lon, bearing, speed)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+	ON CONFLICT DO NOTHING`
+
+// entityTime returns an entity's own timestamp, falling back to the feed.
 func entityTime(ts *uint64, feed *gtfs.FeedMessage) time.Time {
 	if ts != nil {
 		return time.Unix(int64(*ts), 0)
@@ -24,7 +29,34 @@ func nullIfEmpty(s string) *string {
 	return &s
 }
 
-// delay is the last prediction written for one stop visit of a trip
+// writePositions inserts one row per vehicle and returns how many were new.
+func writePositions(ctx context.Context, db *pgxpool.Pool, feed *gtfs.FeedMessage) (int64, error) {
+	b := &pgx.Batch{}
+	for _, e := range feed.GetEntity() {
+		v := e.GetVehicle()
+		p := v.GetPosition()
+		if p == nil || v.GetVehicle().GetId() == "" {
+			continue
+		}
+		b.Queue(insertPosition,
+			entityTime(v.Timestamp, feed), v.GetVehicle().GetId(),
+			nullIfEmpty(v.GetTrip().GetRouteId()), nullIfEmpty(v.GetTrip().GetTripId()),
+			float64(p.GetLatitude()), float64(p.GetLongitude()), p.Bearing, p.Speed)
+	}
+	br := db.SendBatch(ctx, b)
+	var n int64
+	for range b.Len() {
+		tag, err := br.Exec()
+		if err != nil {
+			br.Close()
+			return 0, err
+		}
+		n += tag.RowsAffected()
+	}
+	return n, br.Close()
+}
+
+// delay is the last prediction written for one stop visit of a trip.
 type delay struct {
 	arr, dep       int32
 	hasArr, hasDep bool
@@ -53,7 +85,8 @@ type stopKey struct {
 	seq        uint32
 }
 
-// writes the stop predictions that changed since last and returns the predictions in this feed
+// writeDelays writes the stop predictions that changed since last and returns
+// the predictions in this feed, to pass as last on the next call
 func writeDelays(ctx context.Context, db *pgxpool.Pool, feed *gtfs.FeedMessage, last map[stopKey]delay) (map[stopKey]delay, int64, error) {
 	rows, seen := changedDelays(feed, last)
 	n, err := db.CopyFrom(ctx, pgx.Identifier{"stop_delays"},
@@ -65,7 +98,8 @@ func writeDelays(ctx context.Context, db *pgxpool.Pool, feed *gtfs.FeedMessage, 
 	return seen, n, nil
 }
 
-// returns the stop_delays rows for predictions that differ from last
+// changedDelays returns the stop_delays rows for predictions that differ from
+// last, and every prediction in the feed
 func changedDelays(feed *gtfs.FeedMessage, last map[stopKey]delay) (rows [][]any, seen map[stopKey]delay) {
 	seen = make(map[stopKey]delay)
 	for _, e := range feed.GetEntity() {

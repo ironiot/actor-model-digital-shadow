@@ -1,31 +1,45 @@
--- Schema for the ironiot digital shadow. Requires TimescaleDB.
--- Apply once:  psql "$DATABASE_URL" -f schema.sql
-
 CREATE EXTENSION IF NOT EXISTS timescaledb;
 
--- Predicted delays per trip and stop. The collector writes a row only when a
--- prediction changes, so this is a history of predictions, not one row per poll.
+-- One row per vehicle report
+CREATE TABLE IF NOT EXISTS vehicle_positions (
+    time        timestamptz      NOT NULL,
+    vehicle_id  text             NOT NULL,
+    route_id    text,
+    trip_id     text,
+    lat         double precision NOT NULL,
+    lon         double precision NOT NULL,
+    bearing     real,
+    speed       real,
+    UNIQUE (vehicle_id, time)
+);
+SELECT create_hypertable('vehicle_positions', 'time',
+    chunk_time_interval => INTERVAL '1 day', if_not_exists => TRUE);
+
+-- Predicted delays per trip and stop
 CREATE TABLE IF NOT EXISTS stop_delays (
-    time            timestamptz NOT NULL,   -- trip update (or feed) timestamp
+    time            timestamptz NOT NULL,
     trip_id         text        NOT NULL,
     route_id        text,
     stop_id         text        NOT NULL,
     stop_sequence   int,
-    arrival_delay   int,                    -- seconds; NULL if not predicted
-    departure_delay int                     -- seconds; NULL if not predicted
+    arrival_delay   int
+    departure_delay int
 );
 SELECT create_hypertable('stop_delays', 'time',
     chunk_time_interval => INTERVAL '1 day', if_not_exists => TRUE);
 CREATE INDEX IF NOT EXISTS stop_delays_trip_stop_time
     ON stop_delays (trip_id, stop_id, time DESC);
 
--- Compress chunks older than 7 days.
+-- Compress chunks older than 7 days
+ALTER TABLE vehicle_positions SET (timescaledb.compress,
+    timescaledb.compress_segmentby = 'vehicle_id');
+SELECT add_compression_policy('vehicle_positions', INTERVAL '7 days', if_not_exists => TRUE);
+
 ALTER TABLE stop_delays SET (timescaledb.compress,
     timescaledb.compress_segmentby = 'route_id');
 SELECT add_compression_policy('stop_delays', INTERVAL '7 days', if_not_exists => TRUE);
 
--- Hourly average predicted delay per route. Because stop_delays holds
--- prediction changes, this averages recorded predictions, not final arrivals.
+-- Hourly average predicted delay per route
 CREATE MATERIALIZED VIEW IF NOT EXISTS route_delay_hourly
 WITH (timescaledb.continuous) AS
 SELECT time_bucket('1 hour', time) AS bucket,
