@@ -1,6 +1,5 @@
 alias TranslinkDb.Data.Realtime.{Cache, TripSupervisor, TripManager}
 alias TranslinkDb.Data.Static
-alias TranslinkDb.Util.Time
 alias TranslinkDb.Data.Type
 
 defmodule TranslinkDb.Data.Realtime do

@@ -1,5 +1,5 @@
 alias TranslinkDb.Repo
-alias TranslinkDb.Schema.{Service, Station, StopTime, Stop, StopTransfer, Trip}
+alias TranslinkDb.Schema.{Service, StopTime, Stop, StopTransfer, Trip}
 alias TranslinkDb.Data.{TripEdges, Type}
 alias TranslinkDb.Util.Name
 import Ecto.Query
@@ -31,6 +31,16 @@ defmodule TranslinkDb.Data.Static.DB do
          }
        end)}
     end)
+  end
+
+  def route_names() do
+    from(
+      trip in Trip,
+      join: route in assoc(trip, :route),
+      select: {trip.id, route.name}
+    )
+    |> Repo.all()
+    |> Map.new()
   end
 
   def trip_headsigns() do
@@ -89,8 +99,7 @@ defmodule TranslinkDb.Data.Static.DB do
     by_station_name = fn ->
       from(
         stop in Stop,
-        join: station in Station,
-        on: stop.id == station.id,
+        join: station in assoc(stop, :station),
         group_by: station.name,
         select: {
           station.name,

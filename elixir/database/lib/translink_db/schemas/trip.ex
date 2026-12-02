@@ -8,6 +8,8 @@ defmodule TranslinkDb.Schema.Trip do
     field(:headsign, :string)
     field(:service_id, :integer)
 
+    belongs_to(:route, TranslinkDb.Schema.Route)
+
     has_many(:stop_times, TranslinkDb.Schema.StopTime)
 
     has_many(:outgoing_trip_transfers, TranslinkDb.Schema.TripTransfer,

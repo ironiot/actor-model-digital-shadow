@@ -1,3 +1,5 @@
+alias TranslinkDb.Query.{BestRoute, UpcomingRides}
+
 defmodule TranslinkDb.Query.Server do
   use GenServer
 
@@ -16,29 +18,26 @@ defmodule TranslinkDb.Query.Server do
 
   @impl GenServer
   def handle_call({:route, src, des}, _from, _state) do
-    {:reply, TranslinkDb.Query.BestRoute.find(src, des), nil}
+    {:reply, BestRoute.find(src, des), nil}
   end
 
   @impl GenServer
   def handle_call({:route, src, des, time}, _from, _state) do
-    {:reply, TranslinkDb.Query.BestRoute.find(src, des, time), nil}
+    {:reply, BestRoute.find(src, des, time), nil}
   end
 
   @impl GenServer
-  def handle_call({:upcoming_rides, stop_id, time}, _from, _state) do
-    {
-      :reply, 
-      %{ stop_id: stop_id, time: time },
-      nil
-    }
+  def handle_call({:upcoming_rides, stop, route, time}, _from, _state) do
+    {:reply, UpcomingRides.get(stop, route, time), nil}
   end
 
   @impl GenServer
-  def handle_call({:upcoming_rides, stop_id}, _from, _state) do
-    {
-      :reply, 
-      %{ stop_id: stop_id, time: nil },
-      nil
-    }
+  def handle_call({:upcoming_rides, stop, route}, _from, _state) do
+    {:reply, UpcomingRides.get(stop, route), nil}
+  end
+
+  @impl GenServer
+  def handle_call({:upcoming_rides, stop}, _from, _state) do
+    {:reply, UpcomingRides.get(stop), nil}
   end
 end

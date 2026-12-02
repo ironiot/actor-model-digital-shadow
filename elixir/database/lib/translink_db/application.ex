@@ -18,7 +18,7 @@ defmodule TranslinkDb.Application do
           []
         end
 
-    with {:ok, _} <- Node.start(:"db@127.0.0.1", :longnames),
+    with {:ok, _} <- Node.start(:"db@127.0.0.1", name_domain: :longnames),
          true <- Node.connect(:"fetcher@127.0.0.1") do
       Supervisor.start_link(
         children,

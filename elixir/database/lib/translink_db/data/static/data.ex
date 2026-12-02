@@ -24,6 +24,7 @@ defmodule TranslinkDb.Data.Static do
       :trip_ids_by_service,
       :walk_edges,
       :service_by_date,
+      :route_names,
       :trip_headsigns,
       :stop_id_by_code,
       :stop_ids_by_name,
@@ -43,6 +44,11 @@ defmodule TranslinkDb.Data.Static do
   @spec date_service(Date.t()) :: Type.service()
   def date_service(date) do
     :service_by_date |> Cache.get() |> Map.get(date, [])
+  end
+
+  @doc "Get a route name (e.g. R4) from a trip ID."
+  def route_name(trip_id) do
+    Cache.get(:route_names) |> Map.get(trip_id, nil)
   end
 
   @doc "Get a trip headsign from its ID."

@@ -50,8 +50,7 @@ defmodule TranslinkDb.Data.Type do
           date: Date.t()
         }
 
-  @type trip_cancelled? :: boolean()
-  @type trips_cancelled? :: %{trip_id() => trip_cancelled?()}
+  @type trips_cancelled? :: %{trip_id() => boolean()}
 
   @type stop_status :: %{
           skipped: boolean(),
@@ -64,7 +63,7 @@ defmodule TranslinkDb.Data.Type do
 
   @type updates :: %{
           trip_id() => %{
-            cancelled: trip_cancelled?(),
+            cancelled: boolean(),
             stops: %{stop_sequence() => stop_status()}
           }
         }
@@ -86,4 +85,7 @@ defmodule TranslinkDb.Data.Type do
           reroutes: %{trip_id() => [static_ride_edge()]},
           reroutes_by_stop: %{stop_id() => [static_ride_edge()]}
         }
+
+  # Each service day comes with its offset from the date the search is anchored at.
+  @type services :: [{service_day(), seconds()}]
 end
