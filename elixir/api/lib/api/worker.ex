@@ -26,11 +26,18 @@ def route(source, destination) do
       {:upcoming_rides, stop_id}
     )
   end
-
-  def upcoming_rides(stop_id, time) do
+  
+  def upcoming_rides(stop_id, route) do
     GenServer.call(
       {:global, @server},
-      {:upcoming_rides, stop_id, time}
+      {:upcoming_rides, stop_id, route}
+    )
+  end
+
+  def upcoming_rides(stop_id, route, time) do
+    GenServer.call(
+      {:global, @server},
+      {:upcoming_rides, stop_id, route, time}
     )
   end
 

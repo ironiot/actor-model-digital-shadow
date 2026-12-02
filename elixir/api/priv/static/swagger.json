@@ -28,7 +28,34 @@
     "/api/realtime/upcoming_rides/{stop_id}": {
       "get": {
         "description": "",
-        "operationId": "ApiWeb.ApiController.upcoming_rides",
+        "operationId": "ApiWeb.ApiController.upcoming_rides_stop",
+        "parameters": [
+          {
+            "description": "Stop ID",
+            "in": "path",
+            "name": "stop_id",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Upcoming rides"
+          }
+        },
+        "summary": "List upcoming rides at a stop",
+        "tags": [
+          "Api"
+        ]
+      }
+    },
+    "/api/realtime/upcoming_rides/{stop_id}/{route}": {
+      "get": {
+        "description": "",
+        "operationId": "ApiWeb.ApiController.upcoming_rides_stop_route",
         "parameters": [
           {
             "description": "Stop ID",
@@ -38,10 +65,51 @@
             "type": "string"
           },
           {
+            "description": "Route",
+            "in": "path",
+            "name": "route",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Upcoming rides"
+          }
+        },
+        "summary": "List upcoming rides at a stop",
+        "tags": [
+          "Api"
+        ]
+      }
+    },
+    "/api/realtime/upcoming_rides/{stop_id}/{route}/{time}": {
+      "get": {
+        "description": "",
+        "operationId": "ApiWeb.ApiController.upcoming_rides_stop_route_time",
+        "parameters": [
+          {
+            "description": "Stop ID",
+            "in": "path",
+            "name": "stop_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Route",
+            "in": "path",
+            "name": "route",
+            "required": true,
+            "type": "string"
+          },
+          {
             "description": "Time to search from",
             "in": "path",
             "name": "time",
-            "required": false,
+            "required": true,
             "type": "string"
           }
         ],

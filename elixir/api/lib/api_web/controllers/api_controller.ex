@@ -54,14 +54,20 @@ defmodule ApiWeb.ApiController do
     render(conn, :vehicles, num: num)
   end
 
-  def upcoming_rides(conn, 
-    %{"stop_id" => stop_id, "time" => t}
+  def upcoming_rides_stop_route_time(conn, 
+    %{"stop_id" => stop_id, "route" => r, "time" => t}
   ) do
-    render(conn, :upcoming_rides, stop_id: stop_id, time: t)
+    render(conn, :upcoming_rides, stop_id: stop_id, route: r, time: t)
+  end
+  
+  def upcoming_rides_stop_route(conn, 
+    %{"stop_id" => stop_id, "route" => r}
+  ) do
+    render(conn, :upcoming_rides, stop_id: stop_id, route: r, time: nil)
   end
 
-  def upcoming_rides(conn, %{"stop_id" => stop_id}) do
-    render(conn, :upcoming_rides, stop_id: stop_id, time: nil)
+  def upcoming_rides_stop(conn, %{"stop_id" => stop_id}) do
+    render(conn, :upcoming_rides, stop_id: stop_id, route: nil, time: nil)
   end
 
   swagger_path :index do
@@ -108,12 +114,31 @@ defmodule ApiWeb.ApiController do
     response 200, "Vehicle details"
   end
 
-  swagger_path :upcoming_rides do
-    get "/api/realtime/upcoming_rides/{stop_id}"
+  swagger_path :upcoming_rides_stop_route_time do
+    get "/api/realtime/upcoming_rides/{stop_id}/{route}/{time}"
     summary "List upcoming rides at a stop"
     parameter :stop_id, :path, :string, "Stop ID", required: true
-    parameter :time, :path, :string, "Time to search from", required: false
+    parameter :route, :path, :string, "Route", required: true
+    parameter :time, :path, :string, "Time to search from", required: true
     produces "application/json"
     response 200, "Upcoming rides"
   end
+
+  swagger_path :upcoming_rides_stop_route do
+    get "/api/realtime/upcoming_rides/{stop_id}/{route}"
+    summary "List upcoming rides at a stop"
+    parameter :stop_id, :path, :string, "Stop ID", required: true
+    parameter :route, :path, :string, "Route", required: true
+    produces "application/json"
+    response 200, "Upcoming rides"
+  end
+
+  swagger_path :upcoming_rides_stop do
+    get "/api/realtime/upcoming_rides/{stop_id}"
+    summary "List upcoming rides at a stop"
+    parameter :stop_id, :path, :string, "Stop ID", required: true
+    produces "application/json"
+    response 200, "Upcoming rides"
+  end
+
 end

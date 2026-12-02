@@ -43,18 +43,23 @@ defmodule ApiWeb.ApiJSON do
     %{vehicle_no: assigns.num}
   end
 
-  def upcoming_rides(assigns) when assigns.time == nil do
+  def upcoming_rides(assigns) when assigns.route == nil and assigns.time == nil do
     Api.Worker.upcoming_rides(assigns.stop_id)
   end
 
+  def upcoming_rides(assigns) when assigns.time == nil do
+    Api.Worker.upcoming_rides(assigns.stop_id, assigns.route)
+  end
+
   def upcoming_rides(assigns) do
-    case DateTime.from_iso8601(assigns.time <> "+00:00") do
+    case DateTime.from_iso8601(assigns.time <> "-07:00") do
       { :ok, dt, _ } ->
-        Api.Worker.upcoming_rides(assigns.stop_id, dt)
+        Api.Worker.upcoming_rides(assigns.stop_id, assigns.route, dt)
       {:error, msg} -> %{ 
         error: "Error parsing #{assigns.time}. Try again.",
         reason: msg
       }
     end
   end
+
 end

@@ -22,11 +22,14 @@ defmodule ApiWeb.Router do
     get "/vehicles/:vehicle_no", 
       ApiController, :vehicles
 
-    get "/realtime/upcoming_rides/:stop_id/:time",
-      ApiController, :upcoming_rides
+    get "/realtime/upcoming_rides/:stop_id/:route/:time",
+      ApiController, :upcoming_rides_stop_route_time
+
+    get "/realtime/upcoming_rides/:stop_id/:route",
+      ApiController, :upcoming_rides_stop_route
 
     get "/realtime/upcoming_rides/:stop_id",
-      ApiController, :upcoming_rides
+      ApiController, :upcoming_rides_stop
   end
   
   def swagger_info do
