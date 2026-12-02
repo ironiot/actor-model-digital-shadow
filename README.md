@@ -23,21 +23,19 @@ There are two proposed architectures for the project.
 ![System architecture](assets/system-arch.png)
 
 ![System architecture from statement of work](assets/system-arch-sow.png)
+# Operation
+> [!WARNING]
+> Must have a `.env` file in `elixir/` that
+> contains `TRANSLINK_API_KEY=`
 
-## TODOs
-- [] Revamp the architecture to be more compatible with
-     Elixir's module, `GenServer`, and `Supervisor` patterns.
-- [] Implement two systems, one in Elixir and the other
-     in Golang for comparison.
-     - [] Instantiate TimescaleDB
-     - [] Parse `protobuf` data into language-appropriate
-          structures
-     
-- [] Provide an interface for presentation. At the minumum
-     there should be an API and a CLI, but for presentation
-     a graphical front-end may be needed.
-- [] Analysis paper as an end deliverable. Can use $\LaTeX$ to
-     write the paper.
+For first-time startups, run fetcher and
+setup database before running `start.sh`.
+
+```bash
+cd elixir
+chmod +x start.sh
+./start.sh
+```
 
 Send a private message to the collaborators for access to Trello.
 
