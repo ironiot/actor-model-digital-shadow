@@ -88,20 +88,4 @@ defmodule TranslinkDb.Data.Realtime do
         ]
     end
   end
-
-  @spec trip_cancelled?(Type.trip_id(), Date.t()) :: Type.trip_cancelled?()
-  def trip_cancelled?(trip_id, date \\ Time.today()) do
-    case date |> Cache.get() |> Map.get(:updates) |> Map.get(trip_id) do
-      nil -> false
-      %{cancelled: cancelled} -> cancelled
-    end
-  end
-
-  @spec stop_status(Type.trip_id(), Type.stop_sequence(), Date.t()) :: Type.stop_status()
-  def stop_status(trip_id, stop_sequence, date \\ Time.today()) do
-    case date |> Cache.get() |> Map.get(:updates) |> Map.get(trip_id) do
-      nil -> @default_stop_status
-      %{stops: stops} -> Map.get(stops, stop_sequence, @default_stop_status)
-    end
-  end
 end
