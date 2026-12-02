@@ -6,8 +6,7 @@ defmodule Api.Worker do
   def start_link(nil) do
 	  GenServer.start_link(__MODULE__, name: __MODULE__)
   end
-
-  def route(source, destination) do
+def route(source, destination) do
 	  GenServer.call(
       {:global, @server},
       {:route, source, destination}

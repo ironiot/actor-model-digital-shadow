@@ -14,7 +14,7 @@ defmodule ApiWeb.Router do
       ApiController, :route
 
     get "/route/:orig/:dest/:time",
-      ApiController, :route
+      ApiController, :route_departure
 
     get "/route/:orig/:dest/arrive/:time",
       ApiController, :route_arrive

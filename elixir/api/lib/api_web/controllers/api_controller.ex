@@ -6,7 +6,7 @@ defmodule ApiWeb.ApiController do
     render(conn, :help)
   end
 
-  def route(conn, 
+  def route_departure(conn, 
     %{ 
       "orig" => orig,
       "dest" => dest,
@@ -76,6 +76,16 @@ defmodule ApiWeb.ApiController do
     summary "Find a route between two stops"
     parameter :orig, :path, :string, "Origin stop ID", required: true
     parameter :dest, :path, :string, "Destination stop ID", required: true
+    produces "application/json"
+    response 200, "Route found"
+  end
+
+  swagger_path :route_departure do
+    get "/api/route/{orig}/{dest}/{time}"
+    summary "Find a route between two stops"
+    parameter :orig, :path, :string, "Origin stop ID", required: true
+    parameter :dest, :path, :string, "Destination stop ID", required: true
+    parameter :time, :path, :string, "Departure time", required: true
     produces "application/json"
     response 200, "Route found"
   end

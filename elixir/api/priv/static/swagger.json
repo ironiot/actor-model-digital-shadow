@@ -134,6 +134,47 @@
         ]
       }
     },
+    "/api/route/{orig}/{dest}/{time}": {
+      "get": {
+        "description": "",
+        "operationId": "ApiWeb.ApiController.route_departure",
+        "parameters": [
+          {
+            "description": "Origin stop ID",
+            "in": "path",
+            "name": "orig",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Destination stop ID",
+            "in": "path",
+            "name": "dest",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Departure time",
+            "in": "path",
+            "name": "time",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Route found"
+          }
+        },
+        "summary": "Find a route between two stops",
+        "tags": [
+          "Api"
+        ]
+      }
+    },
     "/api/vehicles/{vehicle_no}": {
       "get": {
         "description": "",

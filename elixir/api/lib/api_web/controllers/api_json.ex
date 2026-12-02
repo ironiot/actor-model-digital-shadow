@@ -16,7 +16,7 @@ defmodule ApiWeb.ApiJSON do
   end
 
   def route(assigns) do
-    case DateTime.from_iso8601(assigns.time <> "+00:00") do
+    case DateTime.from_iso8601(assigns.time <> "-07:00") do
       { :ok, dt, _ } ->
         Api.Worker.route(assigns.orig, assigns.dest, {:departure, dt})
       {:error, msg} -> %{ 
