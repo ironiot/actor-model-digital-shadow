@@ -1,5 +1,5 @@
 alias TranslinkDb.Data.Type
-alias TranslinkDb.Data.Static.Cache
+alias TranslinkDb.Data.Static.{Cache, DB}
 alias TranslinkDb.Util.Name
 import ExFuzzywuzzy
 
@@ -89,8 +89,13 @@ defmodule TranslinkDb.Data.Static do
 
   This 2-step process (instead of `ride_edges(stop_id, date)`)
   is necessary for performance.
+
+  These are scheduled edges only. They don't know which date they're for,
+  so cancellations, delays and skipped stops are not applied.
+  To search for actual rides on a date, use
+  `TranslinkDb.Data.Realtime.ride_edges/2` instead.
   """
-  @spec ride_edges(Type.stop_id(), Type.service()) :: [Type.ride_edge()]
+  @spec ride_edges(Type.stop_id(), Type.service()) :: [Type.static_ride_edge()]
   def ride_edges(stop_id, service) do
     Enum.flat_map(
       service,
@@ -99,6 +104,17 @@ defmodule TranslinkDb.Data.Static do
         |> Map.get(&1, %{})
         |> Map.get(stop_id, []))
     )
+  end
+
+  @doc """
+  Get the stops of trips, ordered by stop sequence.
+
+  Unlike the rest of this module, this is read from DB on every call
+  (there is too much data to keep in memory), so only use it for few trips.
+  """
+  @spec trip_stops([Type.trip_id()]) :: %{Type.trip_id() => [Type.trip_stop()]}
+  def trip_stops(trip_ids) do
+    DB.trip_stops(trip_ids)
   end
 
   @doc "Get a list of all stop IDs."

@@ -1,5 +1,6 @@
 alias TranslinkDb.Repo
 alias TranslinkDb.Schema.{Service, Station, StopTime, Stop, StopTransfer, Trip}
+alias TranslinkDb.Data.{TripEdges, Type}
 alias TranslinkDb.Util.Name
 import Ecto.Query
 
@@ -151,66 +152,58 @@ defmodule TranslinkDb.Data.Static.DB do
   end
 
   defp ride_edges_bucket({from_trip_id, to_trip_id}) do
-    # TODO: handle pickup & dropoff flags
-    # For now, all stops allow pickup and dropoff
-
     # Note: No need to specifically handle trip_transfer,
     # they are naturally discovered when searching routes.
 
-    window_query =
-      from(
-        stop in StopTime,
-        join: trip in assoc(stop, :trip),
-        where: stop.trip_id >= ^from_trip_id and stop.trip_id <= ^to_trip_id,
-        windows: [trip: [partition_by: stop.trip_id, order_by: stop.stop_sequence]],
-        select: %{
-          service_id: trip.service_id,
-          trip_id: stop.trip_id,
-          from_stop_id: stop.stop_id,
-          from_stop_sequence: stop.stop_sequence,
-          from_departure: stop.departure,
-          to_stop_id: stop.stop_id |> lead() |> over(:trip),
-          to_stop_sequence: stop.stop_sequence |> lead() |> over(:trip),
-          to_arrival: stop.arrival |> lead() |> over(:trip)
-        }
-      )
+    trip_stops_query()
+    |> where([stop], stop.trip_id >= ^from_trip_id and stop.trip_id <= ^to_trip_id)
+    |> Repo.all()
+    |> Enum.chunk_by(fn {_service_id, trip_id, _stop} -> trip_id end)
+    |> Enum.flat_map(fn [{service_id, trip_id, _} | _] = rows ->
+      trip_id
+      |> TripEdges.build(Enum.map(rows, fn {_, _, stop} -> stop end))
+      |> Enum.map(&{service_id, &1})
+    end)
+    |> Enum.group_by(fn {service_id, _edge} -> service_id end, fn {_, edge} -> edge end)
+    |> Map.new(fn {service_id, edges} ->
+      {service_id, Enum.group_by(edges, & &1.from_stop_id)}
+    end)
+  end
 
+  @doc """
+  Get the stops of trips, ordered by stop sequence.
+
+  Straight from DB, not cached.
+  """
+  @spec trip_stops([Type.trip_id()]) :: %{Type.trip_id() => [Type.trip_stop()]}
+  def trip_stops([]), do: %{}
+
+  def trip_stops(trip_ids) do
+    trip_stops_query()
+    |> where([stop], stop.trip_id in ^trip_ids)
+    |> Repo.all()
+    |> Enum.group_by(fn {_service_id, trip_id, _stop} -> trip_id end, fn {_, _, stop} -> stop end)
+  end
+
+  # Rows of `{service_id, trip_id, trip_stop}`, ordered by trip then stop sequence.
+  defp trip_stops_query() do
     from(
-      row in subquery(window_query),
-      where: not is_nil(row.to_stop_id) and not is_nil(row.to_arrival),
-      group_by: [row.service_id, row.from_stop_id],
+      stop in StopTime,
+      join: trip in assoc(stop, :trip),
+      order_by: [stop.trip_id, stop.stop_sequence],
       select: {
-        row.service_id,
-        "array_agg(?)" |> fragment(row.trip_id),
-        row.from_stop_id,
-        "array_agg(?)" |> fragment(row.from_stop_sequence),
-        "array_agg(?)" |> fragment(row.from_departure),
-        "array_agg(?)" |> fragment(row.to_stop_id),
-        "array_agg(?)" |> fragment(row.to_stop_sequence),
-        "array_agg(?)" |> fragment(row.to_arrival)
+        trip.service_id,
+        stop.trip_id,
+        %{
+          stop_id: stop.stop_id,
+          stop_sequence: stop.stop_sequence,
+          arrival: stop.arrival,
+          departure: stop.departure,
+          boardable: stop.pickup,
+          alightable: stop.dropoff
+        }
       }
     )
-    |> Repo.all()
-    |> Enum.group_by(&elem(&1, 0))
-    |> Map.new(fn {service_id, groups} ->
-      {service_id,
-       Map.new(groups, fn {_service_id, trip_ids, from_stop_id, from_sequences, departures,
-                           to_stop_ids, to_sequences, arrivals} ->
-         {from_stop_id,
-          Enum.zip_with(
-            [trip_ids, from_sequences, departures, to_stop_ids, to_sequences, arrivals],
-            &%{
-              trip_id: &1 |> Enum.at(0),
-              from_stop_id: from_stop_id,
-              from_stop_sequence: &1 |> Enum.at(1),
-              from_departure: &1 |> Enum.at(2),
-              to_stop_id: &1 |> Enum.at(3),
-              to_stop_sequence: &1 |> Enum.at(4),
-              to_arrival: &1 |> Enum.at(5)
-            }
-          )}
-       end)}
-    end)
   end
 
   defp merge_buckets({:ok, bucket}, acc) do

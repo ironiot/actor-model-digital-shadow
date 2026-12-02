@@ -1,9 +1,9 @@
-alias TranslinkDb.Data.{Static, Type}
+alias TranslinkDb.Data.{Realtime, Static, Type}
 alias TranslinkDb.Util.Time
 
 defmodule TranslinkDb.Query.BestRoute do
   defmodule Edge do
-    defstruct [:from_stop_id, :to_stop_id, :from_departure, :to_arrival, :trip_id]
+    defstruct [:from_stop_id, :to_stop_id, :from_departure, :to_arrival, :trip_id, :date]
 
     @type t :: %Edge{
             from_stop_id: Type.stop_id(),
@@ -11,7 +11,10 @@ defmodule TranslinkDb.Query.BestRoute do
             from_departure: Type.seconds(),
             to_arrival: Type.seconds(),
             # nil == walking
-            trip_id: Type.trip_id() | nil
+            trip_id: Type.trip_id() | nil,
+            # service date of the trip, nil == walking.
+            # A trip is identified by `{trip_id, date}`.
+            date: Date.t() | nil
           }
 
     def display(
@@ -67,6 +70,7 @@ defmodule TranslinkDb.Query.BestRoute do
            acc = [
              %Edge{
                trip_id: trip_id,
+               date: date,
                to_stop_id: to_stop_id,
                from_departure: from_departure,
                to_arrival: to_arrival
@@ -76,11 +80,12 @@ defmodule TranslinkDb.Query.BestRoute do
          ) do
       construct_path(
         prev.node,
-        if trip_id == prev.edge.trip_id do
+        if trip_id == prev.edge.trip_id and date == prev.edge.date do
           # same trip, combine
           [
             %Edge{
               trip_id: trip_id,
+              date: date,
               from_stop_id: prev.edge.from_stop_id,
               to_stop_id: to_stop_id,
               from_departure: prev.edge.from_departure,
@@ -268,7 +273,8 @@ defmodule TranslinkDb.Query.BestRoute do
 
   # Arrive-by search: binary search over departure times for the latest one
   # whose earliest arrival is still on time. This works because leaving later
-  # never gets you there earlier. Uses static schedule data only.
+  # never gets you there earlier. Realtime updates are applied as of the
+  # moment the query starts.
 
   # How far before the target arrival to look for departures.
   @arrival_window 3 * 3600
@@ -319,26 +325,28 @@ defmodule TranslinkDb.Query.BestRoute do
   @prev_day_until 5 * 3600
   @next_day_from 22 * 3600
 
-  @type services :: [{Type.service(), Type.seconds()}]
+  # Each service day comes with its offset from the date the search is anchored at.
+  @type services :: [{Type.service_day(), Type.seconds()}]
 
   @spec departure_services(Date.t(), Type.seconds()) :: services()
   defp departure_services(date, seconds), do: services_between(date, seconds, seconds)
 
   # Services needed for departures anywhere in `[from_seconds, to_seconds]`,
   # relative to `date`'s midnight. `from_seconds` may be negative.
+  # This reads realtime data once per date, then the search reuses it.
   @spec services_between(Date.t(), Type.seconds(), Type.seconds()) :: services()
   defp services_between(date, from_seconds, to_seconds) do
     previous =
       if from_seconds <= @prev_day_until,
-        do: [{Static.date_service(Date.add(date, -1)), -86400}],
+        do: [{Realtime.service_day(Date.add(date, -1)), -86400}],
         else: []
 
     next =
       if to_seconds >= @next_day_from,
-        do: [{Static.date_service(Date.add(date, 1)), 86400}],
+        do: [{Realtime.service_day(Date.add(date, 1)), 86400}],
         else: []
 
-    previous ++ [{Static.date_service(date), 0}] ++ next
+    previous ++ [{Realtime.service_day(date), 0}] ++ next
   end
 
   # Earliest arrival (in seconds) at any of `to_stop_ids` when leaving at
@@ -418,9 +426,9 @@ defmodule TranslinkDb.Query.BestRoute do
   @spec edges(Type.stop_id(), services(), {:depature, Type.seconds()}) :: [Edge.t()]
   defp edges(stop_id, services, {:departure, seconds}) do
     ride_edges =
-      Enum.flat_map(services, fn {service, day_offset} ->
+      Enum.flat_map(services, fn {service_day, day_offset} ->
         stop_id
-        |> Static.ride_edges(service)
+        |> Realtime.ride_edges(service_day)
         |> Enum.map(fn ride ->
           struct(Edge, %{
             ride

@@ -9,45 +9,37 @@ defmodule TranslinkDb.Data.Realtime.DB do
 
   @spec get_updates(Date.t()) :: Type.updates()
   def get_updates(date) do
+    # A trip may be cancelled without any stop rows, and stop rows may exist
+    # without a trip row, so these are queried separately instead of joined.
+    cancelled =
+      from(
+        trip in RtTrip,
+        where: trip.date == ^date,
+        select: {trip.trip_id, trip.cancelled |> coalesce(false)}
+      )
+      |> Repo.all()
+      |> Map.new(fn {trip_id, cancelled} ->
+        {trip_id, %{cancelled: cancelled, stops: %{}}}
+      end)
+
     from(
-      trip in RtTrip,
-      join: stop in RtStopTime,
-      on: trip.trip_id == stop.trip_id and trip.date == stop.date,
-      group_by: [trip.trip_id, trip.cancelled],
-      where: trip.date == ^date,
+      stop in RtStopTime,
+      where: stop.date == ^date,
       select: {
-        trip.trip_id,
-        trip.cancelled |> coalesce(false),
-        "array_agg(?)" |> fragment(stop.stop_sequence),
-        "array_agg(?)" |> fragment(stop.skipped |> coalesce(false)),
-        "array_agg(?)" |> fragment(stop.arrival_delay |> coalesce(0)),
-        "array_agg(?)" |> fragment(stop.departure_delay |> coalesce(0))
+        stop.trip_id,
+        stop.stop_sequence,
+        %{
+          skipped: stop.skipped |> coalesce(false),
+          arrival_delay: stop.arrival_delay |> coalesce(0),
+          departure_delay: stop.departure_delay |> coalesce(0)
+        }
       }
     )
     |> Repo.all()
-    |> Map.new(fn {trip_id, cancelled, stop_seqs, stop_skippeds, arrival_delays, departure_delays} ->
-      {
-        trip_id,
-        %{
-          cancelled: cancelled,
-          stops:
-            [
-              stop_seqs,
-              stop_skippeds,
-              arrival_delays,
-              departure_delays
-            ]
-            |> Enum.zip_with(
-              &{&1 |> Enum.at(0),
-               %{
-                 skipped: &1 |> Enum.at(1),
-                 arrival_delay: &1 |> Enum.at(2),
-                 departure_delay: &1 |> Enum.at(3)
-               }}
-            )
-            |> Map.new()
-        }
-      }
+    |> Enum.reduce(cancelled, fn {trip_id, stop_sequence, status}, acc ->
+      acc
+      |> Map.put_new(trip_id, %{cancelled: false, stops: %{}})
+      |> update_in([trip_id, :stops], &Map.put(&1, stop_sequence, status))
     end)
   end
 
