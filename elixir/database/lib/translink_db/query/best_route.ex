@@ -214,8 +214,11 @@ defmodule TranslinkDb.Query.BestRoute do
   # A naive datetime (no zone) is treated as Pacific wall-clock time.
   # The HTTP API sends this, since the API node has no time zone database.
   def find(from, to, {mode, %NaiveDateTime{} = naive}) do
-    seconds = naive.hour * 3600 + naive.minute * 60 + naive.second
-    find(from, to, {mode, Time.join(NaiveDateTime.to_date(naive), seconds)})
+    {:ok, utc} = DateTime.from_naive(naive, "Etc/UTC")
+    {:ok, pacific} = DateTime.shift_zone(utc, "America/Vancouver")
+    local = DateTime.to_naive(pacific)
+    seconds = naive.hour * 3600 + local.minute * 60 + local.second
+    find(from, to, {mode, Time.join(NaiveDateTime.to_date(local), seconds)})
   end
 
   def find(from, to, {:departure, departure}) do
