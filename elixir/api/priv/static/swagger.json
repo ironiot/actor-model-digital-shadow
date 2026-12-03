@@ -1,0 +1,275 @@
+{
+  "info": {
+    "version": "1.0",
+    "title": "OTP-DigitalTwin"
+  },
+  "host": "localhost:4000",
+  "definitions": {},
+  "paths": {
+    "/api/": {
+      "get": {
+        "description": "",
+        "operationId": "ApiWeb.ApiController.index",
+        "parameters": [],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Help text for the API"
+          }
+        },
+        "summary": "API help",
+        "tags": [
+          "Api"
+        ]
+      }
+    },
+    "/api/realtime/upcoming_rides/{stop_id}": {
+      "get": {
+        "description": "",
+        "operationId": "ApiWeb.ApiController.upcoming_rides_stop",
+        "parameters": [
+          {
+            "description": "Stop ID",
+            "in": "path",
+            "name": "stop_id",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Upcoming rides"
+          }
+        },
+        "summary": "List upcoming rides at a stop",
+        "tags": [
+          "Api"
+        ]
+      }
+    },
+    "/api/realtime/upcoming_rides/{stop_id}/{route}": {
+      "get": {
+        "description": "",
+        "operationId": "ApiWeb.ApiController.upcoming_rides_stop_route",
+        "parameters": [
+          {
+            "description": "Stop ID",
+            "in": "path",
+            "name": "stop_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Route",
+            "in": "path",
+            "name": "route",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Upcoming rides"
+          }
+        },
+        "summary": "List upcoming rides at a stop",
+        "tags": [
+          "Api"
+        ]
+      }
+    },
+    "/api/realtime/upcoming_rides/{stop_id}/{route}/{time}": {
+      "get": {
+        "description": "",
+        "operationId": "ApiWeb.ApiController.upcoming_rides_stop_route_time",
+        "parameters": [
+          {
+            "description": "Stop ID",
+            "in": "path",
+            "name": "stop_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Route",
+            "in": "path",
+            "name": "route",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Time to search from",
+            "in": "path",
+            "name": "time",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Upcoming rides"
+          }
+        },
+        "summary": "List upcoming rides at a stop",
+        "tags": [
+          "Api"
+        ]
+      }
+    },
+    "/api/route/{orig}/{dest}": {
+      "get": {
+        "description": "",
+        "operationId": "ApiWeb.ApiController.route",
+        "parameters": [
+          {
+            "description": "Origin stop ID",
+            "in": "path",
+            "name": "orig",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Destination stop ID",
+            "in": "path",
+            "name": "dest",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Route found"
+          }
+        },
+        "summary": "Find a route between two stops",
+        "tags": [
+          "Api"
+        ]
+      }
+    },
+    "/api/route/{orig}/{dest}/arrive/{time}": {
+      "get": {
+        "description": "",
+        "operationId": "ApiWeb.ApiController.route_arrive",
+        "parameters": [
+          {
+            "description": "Origin stop ID",
+            "in": "path",
+            "name": "orig",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Destination stop ID",
+            "in": "path",
+            "name": "dest",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Target arrival time",
+            "in": "path",
+            "name": "time",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Route found"
+          }
+        },
+        "summary": "Find a route that arrives by a given time",
+        "tags": [
+          "Api"
+        ]
+      }
+    },
+    "/api/route/{orig}/{dest}/{time}": {
+      "get": {
+        "description": "",
+        "operationId": "ApiWeb.ApiController.route_departure",
+        "parameters": [
+          {
+            "description": "Origin stop ID",
+            "in": "path",
+            "name": "orig",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Destination stop ID",
+            "in": "path",
+            "name": "dest",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Departure time",
+            "in": "path",
+            "name": "time",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Route found"
+          }
+        },
+        "summary": "Find a route between two stops",
+        "tags": [
+          "Api"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicle_no}": {
+      "get": {
+        "description": "",
+        "operationId": "ApiWeb.ApiController.vehicles",
+        "parameters": [
+          {
+            "description": "Vehicle number",
+            "in": "path",
+            "name": "vehicle_no",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicle details"
+          }
+        },
+        "summary": "Get details for a vehicle",
+        "tags": [
+          "Api"
+        ]
+      }
+    }
+  },
+  "swagger": "2.0"
+}
